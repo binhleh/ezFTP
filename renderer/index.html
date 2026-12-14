@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'" />
+  <meta name="color-scheme" content="dark" />
+  <title>ezFTP</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar drag">
+      <div class="brand" title="ezFTP">
+        <img src="logo.svg" alt="" width="26" height="26" />
+        <span class="brand-name">ez<b>FTP</b></span>
+      </div>
+      <nav class="menubar" id="menubar" aria-label="Menu" hidden></nav>
+      <span class="spacer"></span>
+      <span class="mono muted" id="conn-info"></span>
+      <button class="btn" id="btn-disconnect" hidden>Ngắt kết nối</button>
+    </header>
+
+    <div class="work">
+      <aside class="sidebar" id="sidebar" aria-label="Danh sách site">
+        <div class="side-head">
+          <button class="icon-btn" id="side-toggle" title="Thu gọn / mở rộng danh sách site" aria-label="Thu gọn hoặc mở rộng danh sách site"></button>
+          <span class="side-title">Site</span>
+        </div>
+        <div class="side-list" id="side-list"></div>
+      </aside>
+      <section class="panes">
+        <div class="pane" id="pane-local" data-side="local" tabindex="0"></div>
+        <div class="pane" id="pane-remote" data-side="remote" tabindex="0"></div>
+      </section>
+    </div>
+
+    <section class="strip" id="strip">
+      <div class="strip-head">
+        <button class="strip-toggle" id="strip-toggle" aria-expanded="false">
+          <span class="strip-label">ĐANG TRUYỀN</span>
+          <span class="strip-summary" id="strip-summary">Không có gì đang chạy</span>
+          <svg viewBox="0 0 16 16" class="chev"><path d="M4 10l4-4 4 4"/></svg>
+        </button>
+        <span class="strip-bar"><i id="strip-bar"></i></span>
+        <button class="link" id="btn-pause">Tạm dừng</button>
+        <button class="link" id="btn-clear">Xoá mục đã xong</button>
+      </div>
+      <ul class="jobs" id="jobs"></ul>
+    </section>
+  </div>
+
+
+  <!-- Hộp thoại site -->
+  <div class="overlay" id="site-modal" hidden>
+    <form class="modal" id="site-form" autocomplete="off">
+      <h2 id="site-modal-title">Thêm site</h2>
+      <div class="grid">
+        <label class="full">Tên hiển thị
+          <input name="name" placeholder="VD: Hosting công ty" />
+        </label>
+        <label>Giao thức
+          <select name="protocol">
+            <option value="ftp">FTP</option>
+            <option value="ftps">FTPS (TLS tường minh)</option>
+            <option value="ftps-implicit">FTPS ngầm định (cổng 990)</option>
+            <option value="sftp">SFTP (SSH)</option>
+          </select>
+        </label>
+        <label>Cổng
+          <input name="port" placeholder="21" inputmode="numeric" />
+        </label>
+        <label class="full">Host
+          <input name="host" placeholder="ftp.tenmien.vn" required />
+        </label>
+        <label>Tên đăng nhập
+          <input name="user" placeholder="user" autocapitalize="off" spellcheck="false" />
+        </label>
+        <label>Mật khẩu
+          <input name="password" type="password" placeholder="••••••••" />
+        </label>
+        <label class="full sftp-only">File khoá SSH (không bắt buộc)
+          <span class="pick">
+            <input name="keyPath" placeholder="Dùng mật khẩu" readonly />
+            <button type="button" class="btn small" id="btn-pick-key">Chọn…</button>
+          </span>
+        </label>
+        <label class="full">Thư mục mở đầu trên server
+          <input name="remotePath" placeholder="VD: /public_html (để trống = mặc định)" />
+        </label>
+        <label class="full">Thư mục mở đầu trên máy
+          <span class="pick">
+            <input name="localPath" placeholder="Thư mục người dùng" readonly />
+            <button type="button" class="btn small" id="btn-pick-local">Chọn…</button>
+          </span>
+        </label>
+        <label class="check full ftps-only">
+          <input type="checkbox" name="ignoreCert" />
+          Bỏ qua lỗi chứng chỉ TLS (hay gặp ở hosting dùng chung)
+        </label>
+        <div class="full colors" id="color-picker"></div>
+      </div>
+      <p class="hint" id="pw-hint" hidden>Để trống mật khẩu để giữ mật khẩu đã lưu.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn danger" id="btn-delete-site" hidden>Xoá site</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary">Lưu</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Hộp thoại hỏi / xác nhận dùng chung -->
+  <div class="overlay" id="ask-modal" hidden>
+    <form class="modal small" id="ask-form" autocomplete="off">
+      <h2 id="ask-title"></h2>
+      <p id="ask-text"></p>
+      <input id="ask-input" spellcheck="false" />
+      <div class="modal-actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary" id="ask-ok">OK</button>
+      </div>
+    </form>
+  </div>
+
+
+  <!-- Kết nối nhanh -->
+  <div class="overlay" id="quick-modal" hidden>
+    <form class="modal narrow" id="quick-form" autocomplete="off">
+      <h2>Kết nối nhanh</h2>
+      <div class="grid">
+        <label>Giao thức
+          <select name="protocol">
+            <option value="ftp">FTP</option>
+            <option value="ftps">FTPS (TLS tường minh)</option>
+            <option value="ftps-implicit">FTPS ngầm định</option>
+            <option value="sftp">SFTP (SSH)</option>
+          </select>
+        </label>
+        <label>Cổng
+          <input name="port" placeholder="21" inputmode="numeric" />
+        </label>
+        <label class="full">Host
+          <input name="host" placeholder="ftp.tenmien.vn" required />
+        </label>
+        <label>Tên đăng nhập
+          <input name="user" autocapitalize="off" spellcheck="false" />
+        </label>
+        <label>Mật khẩu
+          <input name="password" type="password" />
+        </label>
+        <label class="check full ftps-only">
+          <input type="checkbox" name="ignoreCert" />
+          Bỏ qua lỗi chứng chỉ TLS
+        </label>
+        <label class="check full">
+          <input type="checkbox" name="save" />
+          Lưu thành site để dùng lại
+        </label>
+      </div>
+      <div class="modal-actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary">Kết nối</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Cài đặt -->
+  <div class="overlay" id="settings-modal" hidden>
+    <form class="modal narrow" id="settings-form">
+      <h2>Cài đặt</h2>
+      <div class="grid">
+        <label class="full">Khi file đã tồn tại ở nơi nhận
+          <select name="overwrite">
+            <option value="ask">Hỏi mỗi lần</option>
+            <option value="overwrite">Ghi đè</option>
+            <option value="skip">Bỏ qua</option>
+            <option value="newer">Ghi đè nếu file nguồn mới hơn</option>
+          </select>
+        </label>
+        <label class="check full">
+          <input type="checkbox" name="checkUpdates" />
+          Tự kiểm tra bản mới khi mở ezFTP
+        </label>
+      </div>
+      <p class="hint">Phiên bản <span id="app-version"></span></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-check-update">Kiểm tra bản mới</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Đóng</button>
+        <button type="submit" class="btn primary">Lưu</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- File đã tồn tại -->
+  <div class="overlay" id="conflict-modal" hidden>
+    <div class="modal narrow" role="dialog" aria-labelledby="cf-title">
+      <h2 id="cf-title">File đã tồn tại</h2>
+      <p id="cf-name" class="cf-name"></p>
+      <div class="cf-compare">
+        <div><div class="cf-k">Từ</div><div id="cf-src"></div></div>
+        <div><div class="cf-k">Đang có ở nơi nhận</div><div id="cf-dst"></div></div>
+      </div>
+      <label class="check"><input type="checkbox" id="cf-all" /> Áp dụng cho các file còn lại</label>
+      <div class="cf-actions">
+        <button type="button" class="btn primary" data-act="overwrite">Ghi đè</button>
+        <button type="button" class="btn" data-act="newer">Ghi đè nếu mới hơn</button>
+        <button type="button" class="btn" data-act="rename">Đổi tên</button>
+        <button type="button" class="btn" data-act="skip">Bỏ qua</button>
+        <button type="button" class="btn danger" data-act="cancel">Huỷ truyền</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ctx" id="ctx" hidden></div>
+  <div class="toasts" id="toasts"></div>
+
+  <script src="app.js"></script>
+  <script src="actions.js"></script>
+</body>
+</html>
