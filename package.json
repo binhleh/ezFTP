@@ -1,6 +1,6 @@
 {
   "name": "ezftp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Ứng dụng FTP / FTPS / SFTP cho Mac và Windows, giao diện dark hai cột.",
   "main": "src/main.js",
   "scripts": {
