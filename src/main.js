@@ -5,6 +5,8 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { RemoteClient } = require('./remote');
+const I18N = require('../renderer/i18n.js');
+const t = (k, v) => I18N.t(k, v);
 
 const posix = path.posix;
 const isMac = process.platform === 'darwin';
@@ -85,23 +87,23 @@ let session = null; // { site, browse: RemoteClient, transfer: RemoteClient|null
 
 function siteWithSecret(id) {
   const s = readSites().find((x) => x.id === id);
-  if (!s) throw new Error('Không tìm thấy site');
+  if (!s) throw new Error(t('Không tìm thấy site'));
   return { ...s, password: decrypt(s.password) };
 }
 
 function friendlyError(err) {
   const m = String((err && err.message) || err);
-  if (/ECONNREFUSED/.test(m)) return 'Server từ chối kết nối. Kiểm tra host và cổng.';
-  if (/ENOTFOUND|EAI_AGAIN/.test(m)) return 'Không tìm thấy host. Kiểm tra lại địa chỉ.';
-  if (/ETIMEDOUT|Timeout/i.test(m)) return 'Hết thời gian chờ. Server không phản hồi.';
-  if (/530|auth|Authentication|password/i.test(m)) return 'Sai tên đăng nhập hoặc mật khẩu.';
-  if (/certificate|self.signed|CERT/i.test(m)) return 'Chứng chỉ TLS không hợp lệ. Bật "Bỏ qua lỗi chứng chỉ" nếu bạn tin server này.';
-  if (/550/.test(m)) return 'Không có quyền hoặc không tồn tại: ' + m.replace(/^550\s*/, '');
+  if (/ECONNREFUSED/.test(m)) return t('Server từ chối kết nối. Kiểm tra host và cổng.');
+  if (/ENOTFOUND|EAI_AGAIN/.test(m)) return t('Không tìm thấy host. Kiểm tra lại địa chỉ.');
+  if (/ETIMEDOUT|Timeout/i.test(m)) return t('Hết thời gian chờ. Server không phản hồi.');
+  if (/530|auth|Authentication|password/i.test(m)) return t('Sai tên đăng nhập hoặc mật khẩu.');
+  if (/certificate|self.signed|CERT/i.test(m)) return t('Chứng chỉ TLS không hợp lệ. Bật "Bỏ qua lỗi chứng chỉ" nếu bạn tin server này.');
+  if (/550/.test(m)) return t('Không có quyền hoặc không tồn tại: {m}', { m: m.replace(/^550\s*/, '') });
   return m;
 }
 
 async function browse(fn) {
-  if (!session) throw new Error('Chưa kết nối');
+  if (!session) throw new Error(t('Chưa kết nối'));
   try {
     return await fn(session.browse);
   } catch (err) {
@@ -134,7 +136,7 @@ function tempSite(o) {
 ipcMain.handle('remote:connect', async (_e, arg) => {
   await disconnect();
   const site = typeof arg === 'string' ? siteWithSecret(arg) : tempSite(arg || {});
-  if (!site.host) throw new Error('Chưa nhập host.');
+  if (!site.host) throw new Error(t('Chưa nhập host.'));
   const client = new RemoteClient(site);
   try {
     await client.connect();
@@ -238,15 +240,22 @@ ipcMain.handle('dialog:pickFolder', async (_e, title) => {
 
 // ───────────────────────── Cài đặt ─────────────────────────
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-const settings = { overwrite: 'ask', checkUpdates: true };
+const settings = { overwrite: 'ask', checkUpdates: true, language: 'vi' };
 try {
   Object.assign(settings, JSON.parse(fs.readFileSync(settingsFile(), 'utf8')));
 } catch (_) {}
 
+I18N.setLang(settings.language);
+ipcMain.on('i18n:lang', (e) => { e.returnValue = settings.language; });
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:set', (_e, patch) => {
   if (patch && ['ask', 'overwrite', 'skip', 'newer'].includes(patch.overwrite)) settings.overwrite = patch.overwrite;
   if (patch && typeof patch.checkUpdates === 'boolean') settings.checkUpdates = patch.checkUpdates;
+  if (patch && I18N.valid(patch.language) && patch.language !== settings.language) {
+    settings.language = patch.language;
+    I18N.setLang(settings.language);
+    if (isMac) buildNativeMenu();
+  }
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
   fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
   queuePolicy = null;
@@ -272,8 +281,8 @@ function pushJobs() {
     pushTimer = null;
     send('transfer:update', {
       paused,
-      jobs: jobs.map(({ id, direction, name, total, done, status, error, files, filesDone, target }) => ({
-        id, direction, name, total, done, status, error, files, filesDone, target,
+      jobs: jobs.map(({ id, direction, name, total, done, status, error, files, filesDone, target, reveal, isDir }) => ({
+        id, direction, name, total, done, status, error, files, filesDone, target, reveal, isDir,
       })),
     });
   }, 80);
@@ -287,7 +296,7 @@ function addJob(job) {
 }
 
 async function transferClient() {
-  if (!session) throw new Error('Chưa kết nối');
+  if (!session) throw new Error(t('Chưa kết nối'));
   if (session.transfer && !session.transfer.closed) return session.transfer;
   const c = new RemoteClient(session.site);
   await c.connect();
@@ -375,7 +384,7 @@ async function freeName(job, dst) {
     const cand = `${stem} (${i})${ext}`;
     if (!(await existingAt(job, job.client, cand))) return cand;
   }
-  throw new Error('Không tìm được tên trống cho ' + path.basename(dst));
+  throw new Error(t('Không tìm được tên trống cho {name}', { name: path.basename(dst) }));
 }
 
 // Trả về 'done' | 'skipped' | 'cancel'
@@ -383,11 +392,14 @@ async function transferOne(job, c, f, onBytes) {
   let dst = f.dst;
   const ex = await existingAt(job, c, dst);
   if (ex) {
-    if (ex.isDir) throw new Error(`"${path.basename(dst)}" đã tồn tại và là một thư mục.`);
+    if (ex.isDir) throw new Error(t('"{name}" đã tồn tại và là một thư mục.', { name: path.basename(dst) }));
     const act = await decide(job, f, ex);
     if (act === 'cancel') return 'cancel';
     if (act === 'skip') return 'skipped';
-    if (act === 'rename') dst = await freeName(job, dst);
+    if (act === 'rename') {
+      dst = await freeName(job, dst);
+      if (job.direction === 'down' && !job.isDir) job.reveal = dst;
+    }
   }
   if (job.direction === 'up') {
     await c.uploadFile(f.src, dst, onBytes);
@@ -418,10 +430,12 @@ async function runJob(job) {
     const name = posix.basename(job.remote);
     if (job.isDir) {
       const base = path.join(job.localDir, name);
+      job.reveal = base;
       const w = await c.walk(job.remote);
       for (const d of w.dirs) await fs.promises.mkdir(d ? path.join(base, ...d.split('/')) : base, { recursive: true });
       files = w.files.map((x) => ({ src: x.remote, dst: path.join(base, ...x.rel.split('/')), size: x.size, mtime: x.mtime }));
     } else {
+      job.reveal = path.join(job.localDir, name);
       files = [{ src: job.remote, dst: path.join(job.localDir, name), size: job.size || 0, mtime: job.mtime || null }];
     }
   }
@@ -480,12 +494,12 @@ async function runQueue() {
 }
 
 ipcMain.handle('transfer:upload', (_e, localPaths, remoteDir) => {
-  if (!session) throw new Error('Chưa kết nối');
+  if (!session) throw new Error(t('Chưa kết nối'));
   for (const p of localPaths) addJob({ direction: 'up', local: p, remoteDir, name: path.basename(p), target: remoteDir });
 });
 
 ipcMain.handle('transfer:download', (_e, items, localDir) => {
-  if (!session) throw new Error('Chưa kết nối');
+  if (!session) throw new Error(t('Chưa kết nối'));
   for (const it of items)
     addJob({ direction: 'down', remote: it.path, isDir: it.isDir, size: it.size, mtime: it.mtime, localDir, name: posix.basename(it.path), target: localDir });
 });
@@ -555,7 +569,7 @@ ipcMain.handle(
     const local = path.join(dir, name);
     await c.downloadFile(remotePath, local);
     const err = await shell.openPath(local);
-    if (err) throw new Error('Không mở được file: ' + err);
+    if (err) throw new Error(t('Không mở được file: {err}', { err }));
     const ed = { dir, timer: null, watcher: null };
     let last = (await fs.promises.stat(local)).mtimeMs;
     ed.watcher = fs.watch(dir, () => {
@@ -567,10 +581,10 @@ ipcMain.handle(
           last = st.mtimeMs;
           const tc = await transferClient();
           await tc.uploadFile(local, remotePath, () => {});
-          send('app:toast', { msg: `Đã lưu ${name} lên server.` });
+          send('app:toast', { msg: t('Đã lưu {name} lên server.', { name }) });
           send('transfer:finished', { direction: 'up', target: posix.dirname(remotePath) });
         } catch (e2) {
-          send('app:toast', { msg: `Không tải lại ${name} lên được: ${friendlyError(e2)}`, type: 'err' });
+          send('app:toast', { msg: t('Không tải lại {name} lên được: {err}', { name, err: friendlyError(e2) }), type: 'err' });
         }
       }, 700);
     });
@@ -602,7 +616,7 @@ const MENU = [
     { id: 'copy-path', label: 'Sao chép đường dẫn', accel: 'CmdOrCtrl+Shift+C' },
   ] },
   { label: 'Xem', items: [
-    { id: 'hidden', label: 'Hiện / ẩn file ẩn trên máy', accel: 'CmdOrCtrl+Shift+H' },
+    { id: 'hidden', label: 'Hiện / ẩn file ẩn', accel: 'CmdOrCtrl+Shift+H' },
     { id: 'refresh', label: 'Làm mới', accel: 'CmdOrCtrl+R', hint: 'F5' },
     { id: 'filter', label: 'Lọc theo tên', accel: 'CmdOrCtrl+F' },
     { id: 'queue', label: 'Hiện / ẩn hàng đợi truyền', accel: 'CmdOrCtrl+Shift+T' },
@@ -627,7 +641,9 @@ const MENU = [
     { id: 'about', label: 'Giới thiệu ezFTP' },
   ] },
 ];
-ipcMain.handle('menu:template', () => MENU);
+const translateMenu = () =>
+  MENU.map((g) => ({ label: t(g.label), items: g.items.map((it) => (it.label ? { ...it, label: t(it.label) } : it)) }));
+ipcMain.handle('menu:template', () => translateMenu());
 
 function buildNativeMenu() {
   const conv = (it) =>
@@ -636,7 +652,7 @@ function buildNativeMenu() {
       : { label: it.label, accelerator: it.accel, click: () => send('menu:action', it.id) };
   const tpl = [
     { role: 'appMenu' },
-    ...MENU.map((m) => ({ label: m.label, submenu: m.items.map(conv) })),
+    ...translateMenu().map((m) => ({ label: m.label, submenu: m.items.map(conv) })),
     { role: 'windowMenu' },
   ];
   // Cho phép cắt / dán trong các ô nhập
@@ -654,42 +670,42 @@ ipcMain.handle('clipboard:write', (_e, text) => require('electron').clipboard.wr
 let updating = false;
 async function checkUpdate(manual) {
   const info = (message, detail) =>
-    manual ? dialog.showMessageBox(win, { type: 'info', message, detail, buttons: ['Đóng'] }) : null;
-  if (!app.isPackaged) return info('Đang chạy bản phát triển', 'Chỉ bản đã cài mới kiểm tra được cập nhật.');
+    manual ? dialog.showMessageBox(win, { type: 'info', message, detail, buttons: [t('Đóng')] }) : null;
+  if (!app.isPackaged) return info(t('Đang chạy bản phát triển'), t('Chỉ bản đã cài mới kiểm tra được cập nhật.'));
   if (updating) return;
   let autoUpdater;
   try {
     autoUpdater = require('electron-updater').autoUpdater;
   } catch (_) {
-    return info('Không kiểm tra được bản mới', 'Thiếu thành phần cập nhật.');
+    return info(t('Không kiểm tra được bản mới'), t('Thiếu thành phần cập nhật.'));
   }
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   try {
     const r = await autoUpdater.checkForUpdates();
-    if (!r || !r.isUpdateAvailable) return info('Bạn đang dùng bản mới nhất', `ezFTP ${app.getVersion()}`);
+    if (!r || !r.isUpdateAvailable) return info(t('Bạn đang dùng bản mới nhất'), `ezFTP ${app.getVersion()}`);
     const v = r.updateInfo.version;
     // Mac chưa ký thì không tự cài được → mở trang tải
     if (isMac) {
       const a = await dialog.showMessageBox(win, {
-        type: 'info', message: `Có bản mới ezFTP ${v}`, detail: `Bạn đang dùng ${app.getVersion()}. Mở trang tải về?`,
-        buttons: ['Mở trang tải', 'Để sau'], defaultId: 0, cancelId: 1,
+        type: 'info', message: t('Có bản mới ezFTP {v}', { v }), detail: t('Bạn đang dùng {cur}. Mở trang tải về?', { cur: app.getVersion() }),
+        buttons: [t('Mở trang tải'), t('Để sau')], defaultId: 0, cancelId: 1,
       });
       if (a.response === 0) shell.openExternal(REPO_URL + '/releases/latest');
       return;
     }
     const a = await dialog.showMessageBox(win, {
-      type: 'info', message: `Có bản mới ezFTP ${v}`, detail: `Bạn đang dùng ${app.getVersion()}. Tải và cài bản mới?`,
-      buttons: ['Cập nhật', 'Để sau'], defaultId: 0, cancelId: 1,
+      type: 'info', message: t('Có bản mới ezFTP {v}', { v }), detail: t('Bạn đang dùng {cur}. Tải và cài bản mới?', { cur: app.getVersion() }),
+      buttons: [t('Cập nhật'), t('Để sau')], defaultId: 0, cancelId: 1,
     });
     if (a.response !== 0) return;
     updating = true;
-    send('app:toast', { msg: 'Đang tải bản cập nhật…' });
+    send('app:toast', { msg: t('Đang tải bản cập nhật…') });
     autoUpdater.once('update-downloaded', async () => {
       updating = false;
       const b = await dialog.showMessageBox(win, {
-        type: 'info', message: 'Đã tải xong bản cập nhật', detail: 'Khởi động lại để cài đặt?',
-        buttons: ['Khởi động lại', 'Để sau'], defaultId: 0, cancelId: 1,
+        type: 'info', message: t('Đã tải xong bản cập nhật'), detail: t('Khởi động lại để cài đặt?'),
+        buttons: [t('Khởi động lại'), t('Để sau')], defaultId: 0, cancelId: 1,
       });
       if (b.response === 0) {
         stopEditors();
@@ -701,9 +717,9 @@ async function checkUpdate(manual) {
     updating = false;
     const msg = String((err && err.message) || err);
     const hint = /404|latest\.yml|Cannot find|401|403/i.test(msg)
-      ? '\n\nNếu repo GitHub đang để private thì app không đọc được bản phát hành. Cần để public, hoặc cập nhật thủ công bằng cách cài đè bản mới.'
+      ? t('\n\nNếu repo GitHub đang để private thì app không đọc được bản phát hành. Cần để public, hoặc cập nhật thủ công bằng cách cài đè bản mới.')
       : '';
-    return info('Không kiểm tra được bản mới', msg.split('\n')[0].slice(0, 300) + hint);
+    return info(t('Không kiểm tra được bản mới'), msg.split('\n')[0].slice(0, 300) + hint);
   }
 }
 

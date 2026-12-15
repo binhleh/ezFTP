@@ -117,7 +117,7 @@ class RemoteClient {
 
   // mode: chuỗi bát phân như '755' hoặc '0644'
   async chmod(target, mode) {
-    if (!/^[0-7]{3,4}$/.test(mode)) throw new Error('Quyền không hợp lệ. Nhập dạng 755 hoặc 644.');
+    if (!/^[0-7]{3,4}$/.test(mode)) throw new Error(require('../renderer/i18n.js').t('Quyền không hợp lệ. Nhập dạng 755 hoặc 644.'));
     return this.run(async () => {
       if (this.kind === 'sftp') return this.client.chmod(target, parseInt(mode, 8));
       await this.client.send(`SITE CHMOD ${mode} ${target}`);

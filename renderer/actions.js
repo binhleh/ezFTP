@@ -4,10 +4,11 @@
   const api = window.api;
   const { state, panes, $, el, toast, ask } = ez;
   const isMac = api.platform === 'darwin';
+  const tx = (k, v) => window.I18N.t(k, v);
   const pane = () => panes[state.active];
   const needConn = () => {
     if (state.connected) return true;
-    toast('Chưa kết nối với server nào.', 'err');
+    toast(tx('Chưa kết nối với server nào.'), 'err');
     return false;
   };
 
@@ -59,13 +60,13 @@
     shortcuts: () => {
       const lines = [];
       for (const m of template) for (const it of m.items) if (it.label && (it.accel || it.hint)) lines.push(`${it.label}: ${it.accel ? showAccel(it.accel) : it.hint}`);
-      lines.push('Nhấp đúp thư mục: mở', 'Nhấp đúp file trên server: tải về', 'Enter: mở mục đang chọn', 'Esc: bỏ chọn');
-      return ask({ title: 'Phím tắt', text: lines.join('\n'), ok: 'Đóng', noCancel: true });
+      lines.push(tx('Nhấp đúp thư mục: mở'), tx('Nhấp đúp file trên server: tải về'), tx('Enter: mở mục đang chọn'), tx('Esc: bỏ chọn'));
+      return ask({ title: tx('Phím tắt'), text: lines.join('\n'), ok: tx('Đóng'), noCancel: true });
     },
     update: () => api.app.checkUpdate(),
     repo: () => api.app.openRepo(),
     about: async () =>
-      ask({ title: 'ezFTP', text: `Phiên bản ${await api.app.version()}\nỨng dụng FTP / FTPS / SFTP cho Mac và Windows.`, ok: 'Đóng', noCancel: true }),
+      ask({ title: 'ezFTP', text: tx('Phiên bản {v}\nỨng dụng FTP / FTPS / SFTP cho Mac và Windows.', { v: await api.app.version() }), ok: tx('Đóng'), noCancel: true }),
   };
 
   function doAction(id) {
@@ -81,14 +82,12 @@
   };
   const anyModalOpen = () => [...document.querySelectorAll('.overlay')].some((o) => !o.hidden);
 
-  async function initMenu() {
-    template = await api.menu.template();
-    if (isMac) {
-      api.on('menu:action', doAction); // menu hệ thống của macOS
-      return;
-    }
+  let keys = [];
+  let closeMenuPop = () => {};
+
+  function buildMenubar() {
     const bar = $('#menubar');
-    bar.hidden = false;
+    bar.replaceChildren();
     let openIdx = -1;
     let pop = null;
     const close = () => {
@@ -96,6 +95,7 @@
       bar.querySelectorAll('.menu-btn').forEach((b) => b.classList.remove('open'));
       openIdx = -1;
     };
+    closeMenuPop = close;
     const open = (i, btn) => {
       close();
       openIdx = i;
@@ -121,16 +121,28 @@
       });
       bar.append(btn);
     });
-    document.addEventListener('mousedown', (e) => {
-      if (!e.target.closest('.menu-pop') && !e.target.closest('.menubar')) close();
-    });
-    window.addEventListener('blur', close);
+  }
 
-    // Phím tắt (macOS đã có sẵn trong menu hệ thống)
-    const keys = [];
+  async function loadMenu() {
+    template = await api.menu.template();
+    keys = [];
     for (const m of template) for (const it of m.items) if (it.accel) keys.push({ id: it.id, ...parseAccel(it.accel) });
+    if (!isMac) buildMenubar();
+  }
+
+  async function initMenu() {
+    await loadMenu();
+    if (isMac) {
+      api.on('menu:action', doAction); // menu hệ thống của macOS
+      return;
+    }
+    $('#menubar').hidden = false;
+    document.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('.menu-pop') && !e.target.closest('.menubar')) closeMenuPop();
+    });
+    window.addEventListener('blur', () => closeMenuPop());
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && pop) return close();
+      if (e.key === 'Escape') closeMenuPop();
       if (anyModalOpen()) return;
       if (e.key === 'F5') { e.preventDefault(); return doAction('refresh'); }
       const k = keys.find((x) => x.ctrl === e.ctrlKey && x.shift === e.shiftKey && x.alt === e.altKey && !e.metaKey && x.key === e.key.toLowerCase());
@@ -158,7 +170,7 @@
     const host = qf.host.value.trim().replace(/^[a-z]+:\/\//i, '').replace(/\/.*$/, '');
     if (!host) return;
     const port = qf.port.value.trim();
-    if (port && !/^\d{1,5}$/.test(port)) return toast('Cổng không hợp lệ.', 'err');
+    if (port && !/^\d{1,5}$/.test(port)) return toast(tx('Cổng không hợp lệ.'), 'err');
     const rec = { protocol: qf.protocol.value, host, port, user: qf.user.value.trim(), password: qf.password.value, ignoreCert: qf.ignoreCert.checked };
     const save = qf.save.checked;
     qm.hidden = true;
@@ -175,19 +187,23 @@
   // ───────────────────────── Cài đặt ─────────────────────────
   const sm = $('#settings-modal');
   const sf = $('#settings-form');
+  for (const l of window.I18N.LANGS) sf.language.append(el('option', { value: l.code, text: l.name }));
   async function openSettings() {
     const s = await api.settings.get();
     sf.overwrite.value = s.overwrite;
     sf.checkUpdates.checked = !!s.checkUpdates;
+    sf.language.value = s.language || 'vi';
     $('#app-version').textContent = await api.app.version();
     sm.hidden = false;
   }
   sm.addEventListener('mousedown', (e) => { if (e.target === sm || e.target.closest('[data-close]')) sm.hidden = true; });
   sf.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await api.settings.set({ overwrite: sf.overwrite.value, checkUpdates: sf.checkUpdates.checked });
+    const before = window.I18N.lang;
+    await api.settings.set({ overwrite: sf.overwrite.value, checkUpdates: sf.checkUpdates.checked, language: sf.language.value });
     sm.hidden = true;
-    toast('Đã lưu cài đặt.');
+    if (sf.language.value !== before) { ez.relang(sf.language.value); await loadMenu(); }
+    toast(tx('Đã lưu cài đặt.'));
   });
   $('#btn-check-update').addEventListener('click', () => api.app.checkUpdate());
 
@@ -199,8 +215,8 @@
   api.on('transfer:ask', (info) => {
     current = info;
     const [k1, k2] = cm.querySelectorAll('.cf-k');
-    k1.textContent = 'Từ ' + (info.direction === 'up' ? 'máy này' : 'server');
-    k2.textContent = 'Đang có ở ' + (info.direction === 'up' ? 'server' : 'máy này');
+    k1.textContent = tx(info.direction === 'up' ? 'Từ máy này' : 'Từ server');
+    k2.textContent = tx(info.direction === 'up' ? 'Đang có ở server' : 'Đang có ở máy này');
     $('#cf-name').textContent = info.name;
     $('#cf-src').textContent = stamp(info.size, info.mtime);
     $('#cf-dst').textContent = stamp(info.exSize, info.exMtime);

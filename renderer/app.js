@@ -3,6 +3,9 @@
   const api = window.api;
   const SEP = api.sep;
   const $ = (s, r = document) => r.querySelector(s);
+  const I18N = window.I18N;
+  I18N.setLang(api.lang);
+  const tx = (k, v) => I18N.t(k, v);
 
   document.body.classList.add(api.platform === 'darwin' ? 'mac' : api.platform === 'win32' ? 'win' : 'linux');
 
@@ -59,15 +62,15 @@
     const u = ['KB', 'MB', 'GB', 'TB'];
     let i = -1;
     do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
-    return n.toFixed(n < 10 ? 1 : 0).replace('.', ',') + ' ' + u[i];
+    return I18N.fmtNumber(+n.toFixed(n < 10 ? 1 : 0), 1) + ' ' + u[i];
   }
   function fmtDate(ms) {
     if (!ms) return '—';
     const d = new Date(ms);
     if (d.toDateString() === new Date().toDateString()) {
-      return 'Hôm nay, ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      return tx('Hôm nay') + ', ' + d.toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' });
     }
-    return d.toLocaleDateString('vi-VN');
+    return d.toLocaleDateString(I18N.locale());
   }
   function kindOf(name) {
     const ext = (name.split('.').pop() || '').toLowerCase();
@@ -93,16 +96,17 @@
   const ljoin = (dir, name) => (dir.endsWith(SEP) ? dir + name : dir + SEP + name);
 
   // ───────────────────────── Trạng thái ─────────────────────────
+  function loadHidden(side) { try { return localStorage.getItem('ezftp.hidden.' + side) === '1'; } catch { return false; } }
+  function saveHidden(p) { try { localStorage.setItem('ezftp.hidden.' + p.side, p.showHidden ? '1' : '0'); } catch {} }
   const newPane = (side) => ({
     side, dir: '', parent: null, items: [], sel: new Set(), anchor: null,
-    sortKey: 'name', sortDir: 1, loading: false, error: null, req: 0, filter: '',
+    sortKey: 'name', sortDir: 1, loading: false, error: null, req: 0, filter: '', showHidden: loadHidden(side),
   });
   const state = {
     sites: [],
     siteId: null,
     connected: false,
     connecting: false,
-    showHidden: false,
     local: newPane('local'),
     remote: newPane('remote'),
     jobs: [],
@@ -115,10 +119,14 @@
   const panes = { local: state.local, remote: state.remote };
 
   // ───────────────────────── Thông báo / hộp thoại ─────────────────────────
-  function toast(msg, type) {
-    const t = el('div', { class: 'toast' + (type === 'err' ? ' err' : ''), role: 'status', text: msg });
-    $('#toasts').append(t);
-    setTimeout(() => t.remove(), type === 'err' ? 7000 : 3500);
+  function toast(msg, type, action) {
+    const node = el('div', { class: 'toast' + (type === 'err' ? ' err' : ''), role: 'status' });
+    node.append(el('span', { text: msg }));
+    if (action) {
+      node.append(el('button', { class: 'toast-act', text: tx(action.label), onclick: () => { action.fn(); node.remove(); } }));
+    }
+    $('#toasts').append(node);
+    setTimeout(() => node.remove(), type === 'err' ? 7000 : action ? 12000 : 3500);
   }
 
   let askDone = null;
@@ -159,7 +167,7 @@
   function validName(name) {
     if (!name) return false;
     if (/[\/\\]/.test(name) || name === '.' || name === '..') {
-      toast('Tên không hợp lệ (không được chứa / hoặc \\).', 'err');
+      toast(tx('Tên không hợp lệ (không được chứa / hoặc \\).'), 'err');
       return false;
     }
     return true;
@@ -170,7 +178,7 @@
 
   function updateHeader() {
     $('#btn-disconnect').hidden = !state.connected;
-    $('#conn-info').textContent = state.connecting ? 'Đang kết nối…' : '';
+    $('#conn-info').textContent = state.connecting ? tx('Đang kết nối…') : '';
     renderSidebar();
     updateActions();
   }
@@ -225,7 +233,7 @@
       resetRemote();
       updateHeader();
       renderList(state.remote);
-    } else if (st === 'reconnected') toast('Đã tự nối lại với server.');
+    } else if (st === 'reconnected') toast(tx('Đã tự nối lại với server.'));
   });
 
   // ───────────────────────── Nạp danh sách ─────────────────────────
@@ -272,11 +280,11 @@
   // ───────────────────────── Dựng khung hai cột ─────────────────────────
   function visible(p) {
     let list = p.items;
-    if (p.side === 'local' && !state.showHidden) list = list.filter((i) => !i.name.startsWith('.'));
+    if (!p.showHidden) list = list.filter((i) => !i.name.startsWith('.'));
     if (p.filter) { const q = p.filter.toLowerCase(); list = list.filter((i) => i.name.toLowerCase().includes(q)); }
     const k = p.sortKey;
     const cmp = {
-      name: (a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true, sensitivity: 'base' }),
+      name: (a, b) => a.name.localeCompare(b.name, I18N.locale(), { numeric: true, sensitivity: 'base' }),
       size: (a, b) => (a.size || 0) - (b.size || 0),
       date: (a, b) => (a.mtime || 0) - (b.mtime || 0),
     }[k];
@@ -307,14 +315,9 @@
     p.actBtn.append(icon(isLocal ? 'up' : 'down'), isLocal ? 'Tải lên' : 'Tải về');
     head.append(p.actBtn);
     head.append(iconBtn('folderPlus', 'Thư mục mới', () => newFolder(p)));
-    if (isLocal) {
-      p.hiddenBtn = iconBtn('eye', 'Hiện file ẩn', () => {
-        state.showHidden = !state.showHidden;
-        p.hiddenBtn.classList.toggle('on', state.showHidden);
-        renderList(p);
-      });
-      head.append(p.hiddenBtn);
-    }
+    p.hiddenBtn = iconBtn('eye', 'Hiện / ẩn file ẩn', () => setHidden(p, !p.showHidden));
+    p.hiddenBtn.classList.toggle('on', p.showHidden);
+    head.append(p.hiddenBtn);
     head.append(iconBtn('refresh', 'Làm mới', () => p.dir && load(p, p.dir, { keepSel: true })));
 
     // Thanh đường dẫn
@@ -525,7 +528,7 @@
     const selSize = selItems.reduce((a, i) => a + (i.isDir ? 0 : i.size || 0), 0);
     const total = p.items.length;
     p.foot.replaceChildren(
-      el('span', { text: `${items.length}${p.filter && items.length !== total ? '/' + total : ''} mục` + (selItems.length ? ` · chọn ${selItems.length}${selSize ? ` (${fmtSize(selSize)})` : ''}` : '') }));
+      el('span', { text: tx('{n} mục', { n: `${items.length}${p.filter && items.length !== total ? '/' + total : ''}` }) + (selItems.length ? ` · ${tx('chọn {n}', { n: selItems.length })}${selSize ? ` (${fmtSize(selSize)})` : ''}` : '') }));
   }
 
   // Đổi vùng chọn mà không dựng lại bảng (giữ nguyên các dòng để nhấp đúp hoạt động)
@@ -554,7 +557,7 @@
     if (it.isDir) return load(p, p.side === 'local' ? ljoin(p.dir, name) : pjoin(p.dir, name));
     if (p.side === 'local') return api.local.open(ljoin(p.dir, name));
     api.transfer.download([{ path: pjoin(p.dir, name), isDir: false, size: it.size, mtime: it.mtime }], state.local.dir).catch(fail);
-    toast(`Đang tải ${name} về ${state.local.dir}`);
+    toast(tx('Đang tải {name} về {dir}', { name, dir: state.local.dir }));
   }
 
   function uploadSelected() {
@@ -570,7 +573,7 @@
 
   async function newFolder(p) {
     if (!p.dir) return;
-    const name = await ask({ title: 'Thư mục mới', value: 'Thư mục mới', ok: 'Tạo' });
+    const name = await ask({ title: tx('Thư mục mới'), value: tx('Thư mục mới'), ok: tx('Tạo') });
     if (!name || !validName(name)) return;
     try {
       if (p.side === 'local') await api.local.mkdir(ljoin(p.dir, name));
@@ -582,7 +585,7 @@
   async function renameSel(p) {
     if (p.sel.size !== 1) return;
     const old = [...p.sel][0];
-    const name = await ask({ title: 'Đổi tên', value: old, ok: 'Đổi tên' });
+    const name = await ask({ title: tx('Đổi tên'), value: old, ok: tx('Đổi tên') });
     if (!name || name === old || !validName(name)) return;
     try {
       if (p.side === 'local') await api.local.rename(ljoin(p.dir, old), ljoin(p.dir, name));
@@ -595,10 +598,10 @@
   async function removeSel(p) {
     const items = selected(p);
     if (!items.length) return;
-    const many = items.length > 1 ? `${items.length} mục` : `"${items[0].name}"`;
+    const many = items.length > 1 ? tx('{n} mục', { n: items.length }) : `"${items[0].name}"`;
     const ok = await ask(p.side === 'local'
-      ? { title: 'Chuyển vào Thùng rác?', text: `${many} sẽ được chuyển vào Thùng rác, lấy lại được.`, ok: 'Chuyển', danger: true }
-      : { title: 'Xoá trên server?', text: `Xoá vĩnh viễn ${many} trên server. Không hoàn tác được.`, ok: 'Xoá', danger: true });
+      ? { title: tx('Chuyển vào Thùng rác?'), text: tx('{many} sẽ được chuyển vào Thùng rác, lấy lại được.', { many }), ok: tx('Chuyển'), danger: true }
+      : { title: tx('Xoá trên server?'), text: tx('Xoá vĩnh viễn {many} trên server. Không hoàn tác được.', { many }), ok: tx('Xoá'), danger: true });
     if (!ok) return;
     try {
       if (p.side === 'local') await api.local.trash(items.map((i) => ljoin(p.dir, i.name)));
@@ -611,26 +614,26 @@
   async function editRemote() {
     const r = state.remote;
     const items = selected(r);
-    if (!state.connected || items.length !== 1 || items[0].isDir) return toast('Chọn một file trên server để sửa.', 'err');
-    toast(`Đang tải ${items[0].name} về để sửa…`);
-    try { await api.remote.edit(pjoin(r.dir, items[0].name)); toast('Đã mở file. Mỗi lần bạn lưu, ezFTP sẽ tự tải lại lên server.'); }
+    if (!state.connected || items.length !== 1 || items[0].isDir) return toast(tx('Chọn một file trên server để sửa.'), 'err');
+    toast(tx('Đang tải {name} về để sửa…', { name: items[0].name }));
+    try { await api.remote.edit(pjoin(r.dir, items[0].name)); toast(tx('Đã mở file. Mỗi lần bạn lưu, ezFTP sẽ tự tải lại lên server.')); }
     catch (e) { fail(e); }
   }
 
   async function chmodSel() {
     const r = state.remote;
     const items = selected(r);
-    if (!state.connected || !items.length) return toast('Chọn file hoặc thư mục trên server để đổi quyền.', 'err');
+    if (!state.connected || !items.length) return toast(tx('Chọn file hoặc thư mục trên server để đổi quyền.'), 'err');
     const mode = await ask({
-      title: 'Phân quyền (chmod)',
-      text: items.length > 1 ? `Áp dụng cho ${items.length} mục.\nNhập quyền dạng số, ví dụ 755 hoặc 644.` : 'Nhập quyền dạng số, ví dụ 755 hoặc 644.',
-      value: items[0].isDir ? '755' : '644', ok: 'Đổi quyền',
+      title: tx('Phân quyền (chmod)'),
+      text: items.length > 1 ? tx('Áp dụng cho {n} mục.\nNhập quyền dạng số, ví dụ 755 hoặc 644.', { n: items.length }) : tx('Nhập quyền dạng số, ví dụ 755 hoặc 644.'),
+      value: items[0].isDir ? '755' : '644', ok: tx('Đổi quyền'),
     });
     if (!mode) return;
-    if (!/^[0-7]{3,4}$/.test(mode)) return toast('Quyền không hợp lệ. Nhập dạng 755 hoặc 644.', 'err');
+    if (!/^[0-7]{3,4}$/.test(mode)) return toast(tx('Quyền không hợp lệ. Nhập dạng 755 hoặc 644.'), 'err');
     try {
       for (const it of items) await api.remote.chmod(pjoin(r.dir, it.name), mode);
-      toast(`Đã đặt quyền ${mode}.`);
+      toast(tx('Đã đặt quyền {mode}.', { mode }));
     } catch (e) { fail(e); }
   }
 
@@ -641,13 +644,18 @@
     const text = names.length ? names.map((n) => join(p.dir, n)).join('\n') : p.dir;
     if (!text) return;
     await api.clipboard.write(text);
-    toast('Đã sao chép đường dẫn.');
+    toast(tx('Đã sao chép đường dẫn.'));
   }
 
+  function setHidden(p, value) {
+    p.showHidden = value;
+    saveHidden(p);
+    p.hiddenBtn.classList.toggle('on', value);
+    renderList(p);
+  }
   function toggleHidden() {
-    state.showHidden = !state.showHidden;
-    state.local.hiddenBtn.classList.toggle('on', state.showHidden);
-    renderList(state.local);
+    const p = panes[state.active] || state.local;
+    setHidden(p, !p.showHidden);
   }
 
   function onKey(p, e) {
@@ -781,7 +789,7 @@
     const box = $('#color-picker');
     box.replaceChildren();
     for (const c of COLORS) {
-      const b = el('button', { type: 'button', class: 'swatch' + (c === formColor ? ' on' : ''), 'aria-label': c ? 'Màu ' + c : 'Màu tự động', onclick: () => { formColor = c; renderColors(); } });
+      const b = el('button', { type: 'button', class: 'swatch' + (c === formColor ? ' on' : ''), 'aria-label': c ? tx('Màu {c}', { c }) : tx('Màu tự động'), onclick: () => { formColor = c; renderColors(); } });
       b.style.background = c || 'linear-gradient(135deg,#444,#888)';
       box.append(b);
     }
@@ -791,7 +799,7 @@
     editing = site || null;
     const f = $('#site-form');
     f.reset();
-    $('#site-modal-title').textContent = site ? 'Sửa site' : 'Thêm site';
+    $('#site-modal-title').textContent = site ? tx('Sửa site') : tx('Thêm site');
     $('#btn-delete-site').hidden = !site;
     $('#pw-hint').hidden = !(site && site.hasPassword);
     if (site) {
@@ -809,11 +817,11 @@
     if (e.target.id === 'site-modal' || e.target.closest('[data-close]')) closeSiteModal();
   });
   $('#btn-pick-key').addEventListener('click', async () => {
-    const p = await api.pickFile('Chọn file khoá SSH');
+    const p = await api.pickFile(tx('Chọn file khoá SSH'));
     if (p) $('#site-form').keyPath.value = p;
   });
   $('#btn-pick-local').addEventListener('click', async () => {
-    const p = await api.pickFolder('Chọn thư mục mở đầu trên máy');
+    const p = await api.pickFolder(tx('Chọn thư mục mở đầu trên máy'));
     if (p) $('#site-form').localPath.value = p;
   });
   $('#site-form').addEventListener('submit', async (e) => {
@@ -822,7 +830,7 @@
     const host = f.host.value.trim().replace(/^[a-z]+:\/\//i, '').replace(/\/.*$/, '');
     if (!host) return;
     const port = f.port.value.trim();
-    if (port && !/^\d{1,5}$/.test(port)) return toast('Cổng không hợp lệ.', 'err');
+    if (port && !/^\d{1,5}$/.test(port)) return toast(tx('Cổng không hợp lệ.'), 'err');
     const rec = {
       id: editing ? editing.id : undefined,
       name: f.name.value.trim() || host,
@@ -840,14 +848,14 @@
       const saved = await api.sites.save(rec);
       closeSiteModal();
       await refreshSites();
-      toast('Đã lưu site.');
+      toast(tx('Đã lưu site.'));
       if (!editing) connect(saved.id);
     } catch (err) { fail(err); }
   });
   $('#btn-delete-site').addEventListener('click', async () => {
     if (!editing) return;
     const id = editing.id;
-    const ok = await ask({ title: 'Xoá site?', text: `Xoá "${editing.name}" khỏi danh sách. Không ảnh hưởng gì đến server.`, ok: 'Xoá', danger: true });
+    const ok = await ask({ title: tx('Xoá site?'), text: tx('Xoá "{name}" khỏi danh sách. Không ảnh hưởng gì đến server.', { name: editing.name }), ok: tx('Xoá'), danger: true });
     if (!ok) return;
     if (state.siteId === id && state.connected) await disconnect();
     await api.sites.remove(id);
@@ -858,11 +866,28 @@
   // ───────────────────────── Truyền file ─────────────────────────
   let lastSample = { t: 0, done: 0, speed: 0 };
 
+  // Mở thư mục chứa file vừa tải (file → chọn sẵn file đó; thư mục → mở thẳng thư mục)
+  function openDownloaded(j) {
+    if (!j || !j.reveal) return;
+    (j.isDir ? api.local.open(j.reveal) : api.local.reveal(j.reveal)).catch(fail);
+  }
+  const seenDown = new Set();
+  function notifyDownloads(jobs) {
+    if (jobs.some((j) => j.status === 'queued' || j.status === 'running')) return;
+    const fresh = jobs.filter((j) => j.direction === 'down' && j.status === 'done' && !seenDown.has(j.id));
+    if (!fresh.length) return;
+    fresh.forEach((j) => seenDown.add(j.id));
+    const last = fresh[fresh.length - 1];
+    const msg = fresh.length === 1 ? tx('Đã tải xong "{name}"', { name: last.name }) : tx('Đã tải xong {n} mục', { n: fresh.length });
+    const folder = fresh.length === 1 ? last : { isDir: true, reveal: last.target };
+    toast(msg, null, { label: fresh.length === 1 && !last.isDir ? 'Mở thư mục chứa file' : 'Mở thư mục', fn: () => openDownloaded(folder) });
+  }
   api.on('transfer:update', ({ jobs, paused }) => {
     if (jobs.length > state.jobs.length && !state.stripOpen) setStrip(true);
     state.jobs = jobs;
     state.paused = paused;
     renderJobs();
+    notifyDownloads(jobs);
   });
   api.on('app:toast', ({ msg, type }) => toast(msg, type));
   api.on('transfer:finished', ({ direction, target }) => {
@@ -895,13 +920,13 @@
       } else if (!lastSample.t || done < lastSample.done) { lastSample = { t: now, done, speed: 0 }; }
     } else lastSample = { t: 0, done: 0, speed: 0 };
 
-    $('#btn-pause').textContent = state.paused ? 'Tiếp tục' : 'Tạm dừng';
+    $('#btn-pause').textContent = state.paused ? tx('Tiếp tục') : tx('Tạm dừng');
     $('#btn-pause').hidden = !active.length && !state.paused;
     $('#strip-summary').textContent = state.paused && active.length
-      ? `${active.length} đang chờ · đã tạm dừng`
+      ? tx('{n} đang chờ · đã tạm dừng', { n: active.length })
       : active.length
-      ? `${active.length} đang chạy` + (lastSample.speed > 0 ? ` · ${fmtSize(lastSample.speed)}/s` : '')
-      : jobs.length ? `${jobs.length} mục đã xong` : 'Không có gì đang chạy';
+      ? tx('{n} đang chạy', { n: active.length }) + (lastSample.speed > 0 ? ` · ${fmtSize(lastSample.speed)}/s` : '')
+      : jobs.length ? tx('{n} mục đã xong', { n: jobs.length }) : tx('Không có gì đang chạy');
     $('#strip-bar').style.width = (total ? Math.min(100, (done / total) * 100) : 0) + '%';
     $('#btn-clear').hidden = !jobs.some((j) => j.status !== 'queued' && j.status !== 'running');
 
@@ -910,19 +935,20 @@
     if (!jobs.length) { ul.append(el('li', { class: 'jobs-empty', text: 'Chưa có file nào được truyền.' })); return; }
     for (const j of jobs.slice().reverse()) {
       const sub = {
-        queued: 'Đang chờ…',
-        running: j.files > 1 || j.filesDone ? `${j.filesDone}/${j.files} tệp · ${fmtSize(j.done)} / ${fmtSize(j.total)}` : `${fmtSize(j.done)} / ${fmtSize(j.total)}`,
-        done: `Xong · ${fmtSize(j.total)}`,
-        error: j.error || 'Lỗi',
-        cancelled: 'Đã huỷ',
+        queued: tx('Đang chờ…'),
+        running: j.files > 1 || j.filesDone ? tx('{done}/{files} tệp · {a} / {b}', { done: j.filesDone, files: j.files, a: fmtSize(j.done), b: fmtSize(j.total) }) : `${fmtSize(j.done)} / ${fmtSize(j.total)}`,
+        done: tx('Xong · {size}', { size: fmtSize(j.total) }),
+        error: j.error || tx('Lỗi'),
+        cancelled: tx('Đã huỷ'),
       }[j.status];
       const pct = j.status === 'done' ? 100 : j.total ? Math.min(100, (j.done / j.total) * 100) : 0;
       const bar = el('i');
       bar.style.width = pct + '%';
       const act = el('div', { class: 'jact' });
-      if (j.status === 'queued' || j.status === 'running') act.append(el('button', { class: 'link', text: 'Huỷ', onclick: () => api.transfer.cancel(j.id) }));
-      else if (j.status === 'error' || j.status === 'cancelled') act.append(el('button', { class: 'link', text: 'Thử lại', onclick: () => api.transfer.retry(j.id) }));
-      else act.append('Xong');
+      if (j.status === 'queued' || j.status === 'running') act.append(el('button', { class: 'link', text: tx('Huỷ'), onclick: () => api.transfer.cancel(j.id) }));
+      else if (j.status === 'error' || j.status === 'cancelled') act.append(el('button', { class: 'link', text: tx('Thử lại'), onclick: () => api.transfer.retry(j.id) }));
+      else if (j.direction === 'down' && j.reveal) act.append(el('button', { class: 'link', text: tx('Mở thư mục chứa file'), onclick: () => openDownloaded(j) }));
+      else act.append(tx('Xong'));
       const dir = el('span', { class: 'jdir' });
       dir.append(icon(j.status === 'done' ? 'check' : j.direction === 'up' ? 'up' : 'down'));
       ul.append(el('li', { class: 'job ' + j.status },
@@ -944,7 +970,17 @@
   for (const ev of ['dragover', 'drop']) window.addEventListener(ev, (e) => e.preventDefault());
 
   // ───────────────────────── Khởi động ─────────────────────────
+  // Đổi ngôn ngữ ngay, không cần khởi động lại: dựng lại các phần có chuỗi tạo bằng code
+  function relang(code) {
+    I18N.setLang(code);
+    updateHeader();
+    renderList(state.local);
+    renderList(state.remote);
+    renderJobs();
+  }
+
   window.ez = {
+    relang, openDownloaded, setHidden,
     state, panes, $, el, toast, ask, fail, cleanErr, fmtSize, fmtDate, load, connect, disconnect, openPop, closePop,
     openSiteModal, refreshSites, setStrip, updateSelection, renderList, renderJobs, newFolder, renameSel, removeSel,
     uploadSelected, downloadSelected, editRemote, chmodSel, copyPath, toggleHidden, visible, pjoin, ljoin,

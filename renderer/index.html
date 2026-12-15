@@ -171,6 +171,9 @@
     <form class="modal narrow" id="settings-form">
       <h2>Cài đặt</h2>
       <div class="grid">
+        <label class="full">Ngôn ngữ
+          <select name="language"></select>
+        </label>
         <label class="full">Khi file đã tồn tại ở nơi nhận
           <select name="overwrite">
             <option value="ask">Hỏi mỗi lần</option>
@@ -217,6 +220,8 @@
   <div class="ctx" id="ctx" hidden></div>
   <div class="toasts" id="toasts"></div>
 
+  <script src="i18n-data.js"></script>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
   <script src="actions.js"></script>
 </body>

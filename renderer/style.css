@@ -315,3 +315,8 @@ input[type=checkbox] { accent-color: var(--accent); }
 .sidebar.collapsed .side-head { justify-content: center; padding-left: 0; padding-right: 0; }
 .sidebar.collapsed .side-item { justify-content: center; padding: 7px 0; }
 .sidebar.collapsed .side-add { justify-content: center; padding: 8px 0; }
+
+/* Thông báo có nút hành động */
+.toast { display: flex; align-items: center; gap: 12px; }
+.toast-act { border: 0; background: rgba(15, 16, 20, 0.12); color: inherit; font: inherit; font-weight: 600; padding: 4px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.toast-act:hover { background: rgba(15, 16, 20, 0.2); }

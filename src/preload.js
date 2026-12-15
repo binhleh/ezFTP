@@ -4,6 +4,7 @@ const call = (ch) => (...a) => ipcRenderer.invoke(ch, ...a);
 
 contextBridge.exposeInMainWorld('api', {
   platform: process.platform,
+  lang: ipcRenderer.sendSync('i18n:lang'),
   sep: process.platform === 'win32' ? '\\' : '/',
 
   sites: { list: call('sites:list'), save: call('sites:save'), remove: call('sites:delete') },

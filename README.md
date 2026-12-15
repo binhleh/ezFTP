@@ -13,6 +13,9 @@ Viết bằng Electron, dùng cá nhân.
 - Khi file đã tồn tại: hỏi ghi đè / ghi đè nếu mới hơn / đổi tên / bỏ qua (có "áp dụng cho tất cả"), hoặc đặt sẵn trong Cài đặt
 - Sửa file trên server bằng app mặc định: lưu xong tự tải lên lại (`Ctrl/Cmd + E`)
 - Phân quyền chmod, sao chép đường dẫn, hiện file ẩn, lọc theo tên mỗi cột
+- Nút ẩn / hiện file ẩn riêng cho cột máy và cột server (nhớ lựa chọn)
+- Tải xong có thông báo kèm nút **Mở thư mục chứa file** (cũng có trong hàng đợi)
+- Đa ngôn ngữ: Tiếng Việt, English, 简体中文, 日本語, 한국어, Español, Français (Cài đặt → Ngôn ngữ, đổi ngay không cần khởi động lại)
 - Tự nối lại khi mất kết nối, báo lỗi bằng tiếng Việt, kiểm tra bản cập nhật
 
 ## Phím tắt chính
@@ -65,7 +68,7 @@ Lưu ý: tự cập nhật cần repo **public**. Nếu để private thì cứ 
 src/main.js      tiến trình chính: cửa sổ, menu, lưu site, hàng đợi truyền, cập nhật
 src/remote.js    lớp kết nối chung cho FTP / FTPS / SFTP
 src/preload.js   cầu nối an toàn giữa giao diện và tiến trình chính
-renderer/        giao diện (app.js: hai cột; actions.js: menu, phím tắt, hộp thoại)
+renderer/        giao diện (app.js: hai cột; actions.js: menu, phím tắt, hộp thoại; i18n*.js: bản dịch)
 ```
 
 ## Chưa kiểm tra
