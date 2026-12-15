@@ -3,6 +3,14 @@
 Ứng dụng FTP / FTPS / SFTP cho **macOS** và **Windows 11**, giao diện dark hai cột (máy bên trái, server bên phải).
 Viết bằng Electron, dùng cá nhân.
 
+![ezFTP](docs/screenshot-main.png)
+
+## Ảnh chụp
+
+| Hiện file ẩn trên server | Hàng đợi truyền và nút mở thư mục |
+|---|---|
+| ![Hiện file ẩn](docs/screenshot-hidden-files.png) | ![Hàng đợi truyền](docs/screenshot-transfers.png) |
+
 ## Tính năng
 
 - Giao thức: FTP, FTPS (TLS tường minh và ngầm định), SFTP (mật khẩu hoặc khoá SSH)
