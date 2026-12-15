@@ -1,7 +1,7 @@
 {
   "name": "ezftp",
-  "version": "0.1.5",
-  "description": "Ứng dụng FTP / FTPS / SFTP cho Mac và Windows, giao diện dark hai cột.",
+  "version": "0.1.6",
+  "description": "Ứng dụng FTP / FTPS / SFTP cho Mac, Windows và Linux, giao diện dark hai cột.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -9,9 +9,14 @@
     "dist:win": "electron-builder --win --x64 --publish never",
     "dist:mac": "electron-builder --mac --publish never",
     "release:win": "electron-builder --win --x64 --publish always",
-    "release:mac": "electron-builder --mac --publish always"
+    "release:mac": "electron-builder --mac --publish always",
+    "dist:linux": "electron-builder --linux --x64 --publish never",
+    "release:linux": "electron-builder --linux --x64 --publish always"
   },
-  "author": "",
+  "author": {
+    "name": "binhleh",
+    "email": "binhleh@users.noreply.github.com"
+  },
   "license": "UNLICENSED",
   "dependencies": {
     "basic-ftp": "^6.2.6",
@@ -70,10 +75,32 @@
         "repo": "ezFTP",
         "releaseType": "release"
       }
-    ]
+    ],
+    "linux": {
+      "category": "Network;FileTransfer;",
+      "synopsis": "FTP / FTPS / SFTP client",
+      "maintainer": "binhleh <binhleh@users.noreply.github.com>",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "syncDesktopName": true
+    }
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/binhleh/ezFTP.git"
-  }
+  },
+  "homepage": "https://github.com/binhleh/ezFTP",
+  "desktopName": "ezFTP.desktop"
 }

@@ -1,7 +1,7 @@
 # ezFTP
 
-Ứng dụng FTP / FTPS / SFTP cho **macOS** và **Windows 11**, giao diện dark hai cột (máy bên trái, server bên phải).
-Viết bằng Electron, dùng cá nhân.
+Ứng dụng FTP / FTPS / SFTP cho **macOS**, **Windows 11** và **Linux**, giao diện dark hai cột (máy bên trái, server bên phải).
+Viết bằng Electron.
 
 ![ezFTP](docs/screenshot-main.png)
 
@@ -15,7 +15,7 @@ Viết bằng Electron, dùng cá nhân.
 
 - Giao thức: FTP, FTPS (TLS tường minh và ngầm định), SFTP (mật khẩu hoặc khoá SSH)
 - Thanh menu kiểu FileZilla (Tệp, Chỉnh sửa, Xem, Truyền file, Server, Trợ giúp) và phím tắt
-- Lưu nhiều site (mật khẩu mã hoá bằng Keychain / DPAPI) và **Kết nối nhanh** (`Ctrl/Cmd + K`)
+- Lưu nhiều site (mật khẩu mã hoá bằng Keychain / DPAPI / kho khoá của Linux) và **Kết nối nhanh** (`Ctrl/Cmd + K`)
 - Nhấp đúp để mở thư mục (hoặc tải file về), kéo thả giữa hai cột và từ Finder / Explorer
 - Hàng đợi truyền: tiến trình, tạm dừng, huỷ, thử lại, xoá mục đã xong
 - Khi file đã tồn tại: hỏi ghi đè / ghi đè nếu mới hơn / đổi tên / bỏ qua (có "áp dụng cho tất cả"), hoặc đặt sẵn trong Cài đặt
@@ -24,7 +24,7 @@ Viết bằng Electron, dùng cá nhân.
 - Nút ẩn / hiện file ẩn riêng cho cột máy và cột server (nhớ lựa chọn)
 - Tải xong có thông báo kèm nút **Mở thư mục chứa file** (cũng có trong hàng đợi)
 - Đa ngôn ngữ: Tiếng Việt, English, 简体中文, 日本語, 한국어, Español, Français (Cài đặt → Ngôn ngữ, đổi ngay không cần khởi động lại)
-- Tự nối lại khi mất kết nối, báo lỗi bằng tiếng Việt, kiểm tra bản cập nhật
+- Tự nối lại khi mất kết nối, báo lỗi bằng tiếng Việt, tự cập nhật
 
 ## Phím tắt chính
 
@@ -32,53 +32,44 @@ Viết bằng Electron, dùng cá nhân.
 `Ctrl/Cmd+U` tải lên · `Ctrl/Cmd+D` tải về · `Ctrl/Cmd+E` sửa file · `Ctrl/Cmd+Shift+M` chmod ·
 `Ctrl/Cmd+F` lọc · `Ctrl/Cmd+L` ô đường dẫn · `Ctrl/Cmd+,` cài đặt. Xem đủ ở **Trợ giúp → Phím tắt**.
 
-## Chạy thử
+## Cài đặt
 
-Cần Node.js 20 trở lên.
+Tải file cài mới nhất ở trang [**Releases**](../../releases/latest):
 
-```bash
-npm install
-npm start
-```
+- **Windows 11**: `ezFTP-<phiên bản>-win-x64.exe`, chạy file và làm theo hướng dẫn.
+- **macOS**: `ezFTP-<phiên bản>-mac-arm64.dmg` (chip Apple M1 trở lên) hoặc `ezFTP-<phiên bản>-mac-x64.dmg` (máy Mac Intel), mở file rồi kéo ezFTP vào **Applications**.
+- **Linux** (64-bit):
+  - `ezFTP-<phiên bản>-linux-x86_64.AppImage`: không cần cài. Cấp quyền chạy rồi mở:
+    ```bash
+    chmod +x ezFTP-*.AppImage
+    ./ezFTP-*.AppImage
+    ```
+    Nếu báo thiếu FUSE (Ubuntu 22.04 trở lên): `sudo apt install libfuse2`.
+  - `ezFTP-<phiên bản>-linux-amd64.deb`: cài cho Ubuntu / Debian / Mint:
+    ```bash
+    sudo apt install ./ezFTP-*-linux-amd64.deb
+    ```
 
-## Tạo file cài đặt
+App chưa được ký số nên lần đầu mở có thể hiện cảnh báo:
 
-```bash
-npm run dist:win   # .exe  (chạy trên Windows)
-npm run dist:mac   # .dmg  (chạy trên Mac)
-```
-
-File nằm trong thư mục `dist/`. Cũng có thể để GitHub tự build: vào tab **Actions → Build → Run workflow**,
-hoặc đẩy một tag dạng `v0.1.0` để tạo luôn bản phát hành kèm file cài.
-
-## Nâng cấp khi có bản mới
-
-1. Sửa code, đổi `"version"` trong `package.json` (ví dụ `0.1.0` → `0.2.0`), commit và push.
-2. Tạo tag trùng số version, có chữ `v` đầu: GitHub Desktop → **Repository → Create Tag…** → `v0.2.0`, rồi **Push origin**
-   (hoặc `git tag v0.2.0 && git push origin v0.2.0`).
-3. Tab **Actions** tự build Windows + Mac và đăng lên **Releases** (file cài + `latest.yml`).
-4. Máy đã cài ezFTP: mở app (tự kiểm tra sau vài giây) hoặc **Trợ giúp → Kiểm tra bản cập nhật…**
-   - **Windows**: tự tải, bấm đồng ý là tự cài và mở lại.
-   - **Mac**: app chưa ký nên chỉ mở trang Releases; tải `.dmg` mới, kéo ezFTP vào Applications đè lên bản cũ.
-5. Cài đè lên bản cũ luôn giữ nguyên site đã lưu và cài đặt.
-
-Lưu ý: tự cập nhật cần repo **public**. Nếu để private thì cứ tải bản mới ở Releases rồi cài đè thủ công.
-
-## Lưu ý khi cài (vì app chưa ký)
-
-- **Mac**: nếu báo "đã hỏng" hoặc "không xác định được nhà phát triển", chuột phải vào app → **Mở**,
-  hoặc chạy `xattr -cr "/Applications/ezFTP.app"`.
 - **Windows**: SmartScreen hiện cảnh báo xanh → **More info → Run anyway**.
+- **Linux**: nếu app không mở được do sandbox (một số bản Ubuntu mới), chạy với `--no-sandbox`.
+  Để app nhớ được mật khẩu site, máy cần có kho khoá (GNOME Keyring hoặc KWallet, thường có sẵn trên Ubuntu / Fedora / KDE).
+- **Mac**: nếu báo "đã hỏng" hoặc "không xác định được nhà phát triển", chuột phải vào app → **Mở**,
+  hoặc chạy lệnh `xattr -cr "/Applications/ezFTP.app"` trong Terminal.
 
-## Cấu trúc
+## Cập nhật
 
-```
-src/main.js      tiến trình chính: cửa sổ, menu, lưu site, hàng đợi truyền, cập nhật
-src/remote.js    lớp kết nối chung cho FTP / FTPS / SFTP
-src/preload.js   cầu nối an toàn giữa giao diện và tiến trình chính
-renderer/        giao diện (app.js: hai cột; actions.js: menu, phím tắt, hộp thoại; i18n*.js: bản dịch)
-```
+Bản mới được báo ngay trong app, bạn không cần vào GitHub:
 
-## Chưa kiểm tra
+- ezFTP tự kiểm tra khi mở. Cũng có thể bấm **Trợ giúp → Kiểm tra bản cập nhật…**
+  (tắt kiểm tra tự động trong **Cài đặt**).
+- **Windows**: bấm đồng ý, app tự tải, cài và mở lại.
+- **Mac**: app mở trang tải về; tải file `.dmg` mới rồi kéo ezFTP vào Applications để đè lên bản cũ.
+- **Linux**: bản AppImage tự tải và cài như Windows. Bản `.deb` thì app mở trang tải về, tải `.deb` mới rồi cài đè bằng `sudo apt install ./ezFTP-*.deb`.
 
-Đã test FTP và FTPS với server giả trên Linux (menu, nhấp đúp, file trùng, chmod, sửa file, tạm dừng). SFTP, chạy thật trên Windows 11 / macOS, tự cập nhật và workflow phát hành chưa được kiểm tra.
+Cập nhật luôn giữ nguyên các site đã lưu và cài đặt của bạn.
+
+## Dành cho người phát triển
+
+Cách chạy thử, tạo file cài và phát hành bản mới: xem [docs/PHAT-TRIEN.md](docs/PHAT-TRIEN.md).

@@ -690,7 +690,7 @@
         if (p.side === 'local') {
           if (one) add(first && first.isDir ? 'Mở thư mục' : 'Mở file', () => openItem(p, first.name), { kbd: '↵' });
           add('Tải lên server', uploadSelected, { disabled: !conn });
-          if (one) add(api.platform === 'darwin' ? 'Hiện trong Finder' : 'Hiện trong Explorer', () => api.local.reveal(ljoin(p.dir, first.name)));
+          if (one) add(api.platform === 'darwin' ? 'Hiện trong Finder' : api.platform === 'linux' ? 'Hiện trong thư mục' : 'Hiện trong Explorer', () => api.local.reveal(ljoin(p.dir, first.name)));
         } else {
           add('Tải về máy', downloadSelected);
           if (one && first.isDir) add('Mở thư mục', () => openItem(p, first.name), { kbd: '↵' });

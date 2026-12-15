@@ -149,6 +149,7 @@
     ['Mở file', 'Open file', '打开文件', 'ファイルを開く', '파일 열기', 'Abrir archivo', 'Ouvrir le fichier'],
     ['Tải lên server', 'Upload to server', '上传到服务器', 'サーバーにアップロード', '서버로 업로드', 'Subir al servidor', 'Téléverser vers le serveur'],
     ['Hiện trong Finder', 'Show in Finder', '在 Finder 中显示', 'Finder で表示', 'Finder에서 보기', 'Mostrar en el Finder', 'Afficher dans le Finder'],
+    ['Hiện trong thư mục', 'Show in folder', '在文件夹中显示', 'フォルダーで表示', '폴더에서 보기', 'Mostrar en la carpeta', 'Afficher dans le dossier'],
     ['Hiện trong Explorer', 'Show in Explorer', '在资源管理器中显示', 'エクスプローラーで表示', '탐색기에서 보기', 'Mostrar en el Explorador', 'Afficher dans l’Explorateur'],
     ['Tải về máy', 'Download to this computer', '下载到本机', 'このコンピューターにダウンロード', '이 컴퓨터로 다운로드', 'Descargar a este equipo', 'Télécharger sur cet ordinateur'],
     ['Sửa file…', 'Edit file…', '编辑文件…', 'ファイルを編集…', '파일 편집…', 'Editar archivo…', 'Modifier le fichier…'],

@@ -685,8 +685,8 @@ async function checkUpdate(manual) {
     const r = await autoUpdater.checkForUpdates();
     if (!r || !r.isUpdateAvailable) return info(t('Bạn đang dùng bản mới nhất'), `ezFTP ${app.getVersion()}`);
     const v = r.updateInfo.version;
-    // Mac chưa ký thì không tự cài được → mở trang tải
-    if (isMac) {
+    // Mac chưa ký, hoặc Linux cài bằng .deb thì không tự cài được → mở trang tải
+    if (isMac || (process.platform === 'linux' && !process.env.APPIMAGE)) {
       const a = await dialog.showMessageBox(win, {
         type: 'info', message: t('Có bản mới ezFTP {v}', { v }), detail: t('Bạn đang dùng {cur}. Mở trang tải về?', { cur: app.getVersion() }),
         buttons: [t('Mở trang tải'), t('Để sau')], defaultId: 0, cancelId: 1,
